@@ -8,13 +8,14 @@ export type Product = {
   name: string;
   description: string | null;
   price: number;
+  image_url: string | null;
 };
 
 export type Result<T> =
   | { ok: true; data: T }
   | { ok: false; reason: "config" | "network" };
 
-const COLUMNS = "id, slug, name, description, price";
+const COLUMNS = "id, slug, name, description, price, image_url";
 
 export async function listProducts(): Promise<Result<Product[]>> {
   // Tunggu request beneran masuk: katalog selalu dibaca segar, gak dibekukan saat build.

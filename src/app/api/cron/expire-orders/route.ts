@@ -3,12 +3,14 @@ import { getAdminSupabase } from "@/lib/supabase/admin";
 import { PAYMENT_EXPIRY_MINUTES } from "@/lib/orders";
 import { reconcileOrder } from "@/lib/reconcile";
 import { sendPaidEmail } from "@/lib/on-order-paid";
+import { logPaidOrderToSheet } from "@/lib/sheets";
 
 /**
  * Dijalankan otomatis oleh Vercel Cron (lihat vercel.json).
  * 1) Nyisir order PENDING yang udah lewat batas bayar, lalu samakan statusnya
  *    dengan Midtrans (EXPIRED / FAILED / ternyata PAID).
  * 2) Kirim ulang email lunas yang sempat gagal terkirim.
+ * 3) Catat ulang ke Google Sheet order lunas yang sempat gagal dicatat.
  *
  * Diamankan pakai CRON_SECRET: Vercel otomatis mengirim
  * header "Authorization: Bearer <CRON_SECRET>".
@@ -67,6 +69,24 @@ export async function GET(request: Request) {
     }
   }
 
-  console.info("[cron] diproses:", Object.keys(results).length, results, "email ulang:", emails);
-  return Response.json({ ok: true, processed: results, emails });
+  // Catat ulang ke Sheet order lunas yang sempat gagal dicatat.
+  const { data: unlogged } = await getAdminSupabase()
+    .from("orders")
+    .select("order_code")
+    .eq("status", "PAID")
+    .is("sheet_logged_at", null)
+    .gt("paid_at", since)
+    .limit(20);
+  const sheet: Record<string, string> = {};
+  for (const { order_code } of unlogged ?? []) {
+    try {
+      const r = await logPaidOrderToSheet(order_code);
+      sheet[order_code] = r.logged ? "logged" : r.reason;
+    } catch (err) {
+      sheet[order_code] = `error: ${err instanceof Error ? err.message : "unknown"}`;
+    }
+  }
+
+  console.info("[cron] diproses:", Object.keys(results).length, results, "email ulang:", emails, "sheet ulang:", sheet);
+  return Response.json({ ok: true, processed: results, emails, sheet });
 }

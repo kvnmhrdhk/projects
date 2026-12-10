@@ -1,18 +1,25 @@
 import "server-only";
 import { getAdminSupabase } from "./supabase/admin";
 import { buildPaidEmail, sendEmail } from "./email";
+import { logPaidOrderToSheet } from "./sheets";
 
 /**
  * Dipanggil saat order baru berubah jadi PAID.
  * Aksi setelah bayar:
- *   - Fase 6: kirim email konfirmasi (Resend)  ← sekarang
- *   - Fase 7: catat ke Google Sheets          ← menyusul
+ *   - kirim email konfirmasi (Resend)
+ *   - catat ke tab "Order" di Google Sheets
  * Error di sini TIDAK membatalkan status PAID, jadi semuanya ditangkap.
  */
 export async function onOrderPaid(orderCode: string) {
-  await sendPaidEmail(orderCode).catch((err) =>
-    console.error("[onOrderPaid] email gagal:", orderCode, err instanceof Error ? err.message : err),
-  );
+  const msg = (err: unknown) => (err instanceof Error ? err.message : (err as { message?: string })?.message ?? err);
+  await Promise.all([
+    sendPaidEmail(orderCode).catch((err) =>
+      console.error("[onOrderPaid] email gagal:", orderCode, msg(err)),
+    ),
+    logPaidOrderToSheet(orderCode).catch((err) =>
+      console.error("[onOrderPaid] catat Sheet gagal:", orderCode, msg(err)),
+    ),
+  ]);
 }
 
 /**

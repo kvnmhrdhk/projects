@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatRupiah, type Product } from "@/lib/products";
+import { ProductImage } from "./product-image";
 
 export function ProductCard({ product }: { product: Product }) {
   return (
@@ -7,10 +8,7 @@ export function ProductCard({ product }: { product: Product }) {
       href={`/produk/${product.slug}`}
       className="group flex flex-col gap-3 rounded-xl border border-zinc-200 p-5 transition-colors hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:border-zinc-800 dark:hover:border-zinc-600"
     >
-      <div
-        className="aspect-[4/3] rounded-lg bg-gradient-to-br from-emerald-100 to-zinc-100 dark:from-emerald-950 dark:to-zinc-900"
-        aria-hidden="true"
-      />
+      <ProductImage src={product.image_url} alt={product.name} className="aspect-[4/3] rounded-lg" />
       <h3 className="font-medium text-zinc-900 group-hover:underline dark:text-zinc-50">
         {product.name}
       </h3>

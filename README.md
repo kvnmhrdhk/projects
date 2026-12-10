@@ -17,6 +17,6 @@ Vercel (hosting) · Supabase (database & file) · Midtrans (pembayaran) · Resen
 - [x] Fase 4: Webhook pembayaran
 - [x] Fase 5: Download produk digital
 - [x] Fase 6: Email konfirmasi (Resend)
-- [ ] Fase 7: Kelola konten via Google Sheets
+- [x] Fase 7: Kelola konten via Google Sheets
 - [ ] Fase 8: Pengaman tambahan
 - [ ] Fase 9: Uji semua skenario

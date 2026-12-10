@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LoadError, SiteHeader, TestingBanner } from "@/components/ui";
 import { BuyForm } from "@/components/buy-form";
+import { ProductImage } from "@/components/product-image";
 import { snapClientConfig } from "@/lib/midtrans";
 import { formatRupiah, getProductBySlug } from "@/lib/products";
 
@@ -39,10 +40,7 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
 
   return (
     <article className="flex flex-col gap-6">
-      <div
-        className="aspect-[16/9] rounded-xl bg-gradient-to-br from-emerald-100 to-zinc-100 dark:from-emerald-950 dark:to-zinc-900"
-        aria-hidden="true"
-      />
+      <ProductImage src={product.image_url} alt={product.name} className="aspect-[16/9] rounded-xl" />
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
           {product.name}
