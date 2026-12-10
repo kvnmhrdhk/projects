@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LoadError, SiteHeader, TestingBanner } from "@/components/ui";
+import { BuyForm } from "@/components/buy-form";
+import { snapClientConfig } from "@/lib/midtrans";
 import { formatRupiah, getProductBySlug } from "@/lib/products";
 
 export default function ProductPage(props: PageProps<"/produk/[slug]">) {
@@ -53,19 +55,11 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
         <p className="text-zinc-600 dark:text-zinc-400">{product.description}</p>
       )}
 
-      {/* Tombol beli aktif di Fase 3 (checkout Midtrans). */}
-      <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-        <button
-          type="button"
-          disabled
-          className="w-full cursor-not-allowed rounded-lg bg-zinc-200 px-4 py-3 font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
-        >
-          Beli sekarang
-        </button>
-        <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
-          Checkout menyusul. Lagi disambungkan ke pembayaran.
-        </p>
-      </div>
+      <BuyForm
+        slug={product.slug}
+        priceLabel={formatRupiah(product.price)}
+        {...snapClientConfig()}
+      />
     </article>
   );
 }
