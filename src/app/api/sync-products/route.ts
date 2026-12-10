@@ -49,7 +49,8 @@ const Row = z.object({
   ),
 });
 
-const Body = z.object({ products: z.array(z.unknown()).max(500) });
+const MAX_PRODUCTS = 500;
+const Body = z.object({ products: z.array(z.unknown()) });
 
 export async function POST(request: Request) {
   if (!isAuthorizedBySheetsSecret(request.headers.get("authorization"))) {
@@ -60,6 +61,15 @@ export async function POST(request: Request) {
   const body = Body.safeParse(json);
   if (!body.success) {
     return Response.json({ ok: false, error: "Format data dari Sheet gak dikenali." }, { status: 400 });
+  }
+  if (body.data.products.length > MAX_PRODUCTS) {
+    return Response.json(
+      {
+        ok: false,
+        error: `Kebanyakan baris (${body.data.products.length}). Maksimal ${MAX_PRODUCTS} produk sekali publish. Hapus baris kosong di bawah tabel.`,
+      },
+      { status: 400 },
+    );
   }
 
   // Validasi per baris, kumpulkan semua kesalahan sekaligus.

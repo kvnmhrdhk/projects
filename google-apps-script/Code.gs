@@ -93,8 +93,10 @@ function publishProduk() {
 
   var produk = [];
   data.forEach(function (r, i) {
-    var kosong = r.every(function (v) { return v === '' || v === null; });
-    if (kosong) return;
+    // Baris dianggap kosong kalau slug, nama, dan harga kosong.
+    // (Kotak centang kosong bernilai FALSE, jadi gak dihitung.)
+    var isi = function (v) { return v !== '' && v !== null && String(v).trim() !== ''; };
+    if (!isi(r[0]) && !isi(r[1]) && !isi(r[3])) return;
     produk.push({
       row: i + 2,
       slug: String(r[0]).trim(),
