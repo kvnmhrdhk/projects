@@ -2,11 +2,13 @@ import { timingSafeEqual } from "node:crypto";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { PAYMENT_EXPIRY_MINUTES } from "@/lib/orders";
 import { reconcileOrder } from "@/lib/reconcile";
+import { sendPaidEmail } from "@/lib/on-order-paid";
 
 /**
  * Dijalankan otomatis oleh Vercel Cron (lihat vercel.json).
- * Nyisir order PENDING yang udah lewat batas bayar, lalu samakan statusnya
- * dengan Midtrans (EXPIRED / FAILED / ternyata PAID).
+ * 1) Nyisir order PENDING yang udah lewat batas bayar, lalu samakan statusnya
+ *    dengan Midtrans (EXPIRED / FAILED / ternyata PAID).
+ * 2) Kirim ulang email lunas yang sempat gagal terkirim.
  *
  * Diamankan pakai CRON_SECRET: Vercel otomatis mengirim
  * header "Authorization: Bearer <CRON_SECRET>".
@@ -46,6 +48,25 @@ export async function GET(request: Request) {
     }
   }
 
-  console.info("[cron] diproses:", Object.keys(results).length, results);
-  return Response.json({ ok: true, processed: results });
+  // Kirim ulang email yang sempat gagal (order lunas 3 hari terakhir).
+  const since = new Date(Date.now() - 3 * 24 * 60 * 60_000).toISOString();
+  const { data: unsent } = await getAdminSupabase()
+    .from("orders")
+    .select("order_code")
+    .eq("status", "PAID")
+    .is("email_sent_at", null)
+    .gt("paid_at", since)
+    .limit(20);
+  const emails: Record<string, string> = {};
+  for (const { order_code } of unsent ?? []) {
+    try {
+      const r = await sendPaidEmail(order_code);
+      emails[order_code] = r.sent ? "sent" : r.reason;
+    } catch (err) {
+      emails[order_code] = `error: ${err instanceof Error ? err.message : "unknown"}`;
+    }
+  }
+
+  console.info("[cron] diproses:", Object.keys(results).length, results, "email ulang:", emails);
+  return Response.json({ ok: true, processed: results, emails });
 }
