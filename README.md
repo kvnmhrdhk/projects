@@ -14,7 +14,7 @@ Vercel (hosting) · Supabase (database & file) · Midtrans (pembayaran) · Resen
 - [x] Fase 1: Web online di Vercel
 - [x] Fase 2: Database produk (Supabase)
 - [x] Fase 3: Checkout (Midtrans Sandbox)
-- [ ] Fase 4: Webhook pembayaran
+- [x] Fase 4: Webhook pembayaran
 - [ ] Fase 5: Download produk digital
 - [ ] Fase 6: Email konfirmasi (Resend)
 - [ ] Fase 7: Kelola konten via Google Sheets

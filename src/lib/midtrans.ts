@@ -105,14 +105,26 @@ export async function getTransactionStatus(orderCode: string) {
     },
   );
   const body = await res.json().catch(() => null);
+  // 404 = transaksi belum dibuat di Midtrans (pembeli belum pilih metode bayar).
+  if (res.status === 404 || body?.status_code === "404") {
+    return { status_code: "404", order_id: orderCode } as {
+      status_code: string;
+      transaction_status?: undefined;
+      fraud_status?: undefined;
+      gross_amount?: undefined;
+      payment_type?: undefined;
+      transaction_id?: undefined;
+      order_id: string;
+    };
+  }
   if (!res.ok || !body) {
     throw new MidtransError(`Status check gagal: HTTP ${res.status}`, res.status);
   }
   return body as {
     status_code: string;
-    transaction_status: string;
+    transaction_status?: string;
     fraud_status?: string;
-    gross_amount: string;
+    gross_amount?: string;
     payment_type?: string;
     transaction_id?: string;
     order_id: string;

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { LoadError, SiteHeader, TestingBanner } from "@/components/ui";
 import { getOrderByCode, maskEmail, PAYMENT_EXPIRY_MINUTES, type OrderStatus } from "@/lib/orders";
 import { formatRupiah } from "@/lib/products";
+import { reconcileOrder } from "@/lib/reconcile";
 
 export const metadata = {
   title: "Status pesanan",
@@ -56,7 +57,19 @@ const STATUS_COPY: Record<
 
 async function OrderDetail({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const result = await getOrderByCode(code);
+  let result = await getOrderByCode(code);
+
+  // Jaring pengaman: kalau masih PENDING, tanya langsung ke Midtrans
+  // (siapa tahu webhook-nya telat atau gagal masuk).
+  if (result.ok && result.data?.status === "PENDING") {
+    try {
+      const { changed } = await reconcileOrder(code);
+      if (changed) result = await getOrderByCode(code);
+    } catch (err) {
+      const e = err as { message?: string };
+      console.warn("[order page] reconcile gagal, tampilkan status terakhir:", e?.message ?? err);
+    }
+  }
 
   if (!result.ok) return <LoadError reason={result.reason} retryHref={`/order/${code}`} />;
   if (!result.data) notFound();
