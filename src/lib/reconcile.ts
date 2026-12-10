@@ -3,7 +3,10 @@ import { getAdminSupabase } from "./supabase/admin";
 import { getTransactionStatus } from "./midtrans";
 import { onOrderPaid } from "./on-order-paid";
 import { mapMidtransStatus } from "./payment-status";
-import type { OrderStatus } from "./orders";
+import { PAYMENT_EXPIRY_MINUTES, type OrderStatus } from "./orders";
+
+/** Jeda tambahan sebelum order tanpa transaksi dianggap kedaluwarsa. */
+const EXPIRY_GRACE_MINUTES = 5;
 
 /**
  * Samakan status order di database dengan status asli di Midtrans.
@@ -19,7 +22,7 @@ export async function reconcileOrder(
 
   const { data: order, error } = await db
     .from("orders")
-    .select("order_code, amount, status")
+    .select("order_code, amount, status, created_at")
     .eq("order_code", orderCode)
     .maybeSingle();
   if (error) throw error;
@@ -28,13 +31,19 @@ export async function reconcileOrder(
 
   const live = await getTransactionStatus(orderCode);
 
-  // "404" = pembeli belum pilih metode bayar, transaksinya belum ada di Midtrans.
-  if (live.status_code === "404" || !live.transaction_status) {
-    return { status: "PENDING", changed: false };
-  }
+  let next: OrderStatus | null;
 
-  const next = mapMidtransStatus(live.transaction_status, live.fraud_status);
-  if (!next) return { status: "PENDING", changed: false };
+  if (live.status_code === "404" || !live.transaction_status) {
+    // "404" = pembeli belum pernah pilih metode bayar → transaksinya belum ada di Midtrans,
+    // jadi Midtrans gak akan pernah kirim notifikasi. Kita yang tutup sendiri setelah lewat batas waktu.
+    const ageMs = Date.now() - new Date(order.created_at).getTime();
+    const limitMs = (PAYMENT_EXPIRY_MINUTES + EXPIRY_GRACE_MINUTES) * 60_000;
+    if (ageMs < limitMs) return { status: "PENDING", changed: false };
+    next = "EXPIRED";
+  } else {
+    next = mapMidtransStatus(live.transaction_status, live.fraud_status);
+    if (!next) return { status: "PENDING", changed: false };
+  }
 
   if (next === "PAID") {
     const paidAmount = Math.round(Number(live.gross_amount));
