@@ -72,6 +72,11 @@ create policy "Publik baca produk aktif" on public.products
 grant usage on schema public to anon, authenticated;
 grant select on public.products to anon, authenticated;
 
+-- Server (secret key / service_role) boleh kelola produk & order.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.products to service_role;
+grant select, insert, update, delete on public.orders   to service_role;
+
 -- orders: SENGAJA tanpa policy publik.
 -- Artinya hanya server (pakai secret key) yang bisa baca/tulis order.
 

@@ -121,7 +121,9 @@ export async function POST(request: Request) {
         502,
       );
     }
-    console.error("[checkout] unexpected:", err);
+    // Error Supabase berupa objek {message, code, details}, bukan Error biasa.
+    const e = err as { message?: string; code?: string; details?: string };
+    console.error("[checkout] unexpected:", e?.code ?? "", e?.message ?? err, e?.details ?? "");
     return reply(
       { ok: false, code: "server", message: "Ada gangguan di sistem kami. Coba lagi sebentar." },
       500,
