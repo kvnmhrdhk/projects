@@ -16,6 +16,8 @@ export type OrderView = {
   status: OrderStatus;
   created_at: string;
   paid_at: string | null;
+  /** true kalau produk punya file yang bisa di-download. */
+  has_file: boolean;
 };
 
 /** Batas waktu bayar (menit). Dipakai di Snap & ditampilkan ke pembeli. */
@@ -49,7 +51,7 @@ export async function getOrderByCode(
     const { data, error } = await getAdminSupabase()
       .from("orders")
       .select(
-        "order_code, product_name, amount, buyer_name, buyer_email, status, created_at, paid_at",
+        "order_code, product_name, amount, buyer_name, buyer_email, status, created_at, paid_at, products(file_path)",
       )
       .eq("order_code", code)
       .maybeSingle();
@@ -58,7 +60,11 @@ export async function getOrderByCode(
       console.error("[getOrderByCode]", error.message);
       return { ok: false, reason: "network" };
     }
-    return { ok: true, data: data as OrderView | null };
+    if (!data) return { ok: true, data: null };
+    const { products, ...rest } = data as typeof data & {
+      products: { file_path: string | null } | null;
+    };
+    return { ok: true, data: { ...(rest as Omit<OrderView, "has_file">), has_file: Boolean(products?.file_path) } };
   } catch (err) {
     if (err instanceof MissingEnvError) {
       console.error("[getOrderByCode]", err.message);

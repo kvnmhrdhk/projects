@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { LoadError, SiteHeader, TestingBanner } from "@/components/ui";
 import { getOrderByCode, maskEmail, PAYMENT_EXPIRY_MINUTES, type OrderStatus } from "@/lib/orders";
 import { formatRupiah } from "@/lib/products";
@@ -18,7 +19,7 @@ export default function OrderPage(props: PageProps<"/order/[code]">) {
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-6 pb-16 pt-4">
         <Suspense fallback={<OrderSkeleton />}>
-          <OrderDetail params={props.params} />
+          <OrderDetail params={props.params} searchParams={props.searchParams} />
         </Suspense>
       </main>
     </>
@@ -33,13 +34,13 @@ const STATUS_COPY: Record<
     badge: "Menunggu pembayaran",
     badgeClass: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
     title: "Tinggal selesaikan pembayarannya",
-    body: `Bayar sebelum ${PAYMENT_EXPIRY_MINUTES} menit sejak pesanan dibuat. Kalau udah bayar, muat ulang halaman ini dalam 1–2 menit.`,
+    body: `Bayar sebelum ${PAYMENT_EXPIRY_MINUTES} menit sejak pesanan dibuat. Kalau udah bayar, halaman ini berubah sendiri dalam beberapa detik.`,
   },
   PAID: {
     badge: "Lunas",
     badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
     title: "Pembayaran berhasil",
-    body: "Makasih! Link download akan muncul di halaman ini dan dikirim ke emailmu.",
+    body: "Makasih! Filenya bisa langsung di-download di bawah. Link yang sama juga kami kirim ke emailmu.",
   },
   EXPIRED: {
     badge: "Kedaluwarsa",
@@ -55,8 +56,23 @@ const STATUS_COPY: Record<
   },
 };
 
-async function OrderDetail({ params }: { params: Promise<{ code: string }> }) {
+const DOWNLOAD_ERRORS: Record<string, string> = {
+  unpaid: "File baru bisa di-download setelah pembayaran lunas.",
+  nofile: "File produk ini lagi disiapkan penjual. Kami kirim ke emailmu begitu siap.",
+  error: "Download gagal dimulai. Coba klik sekali lagi, atau tunggu beberapa menit.",
+};
+
+async function OrderDetail({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { code } = await params;
+  const sp = await searchParams;
+  const downloadError =
+    typeof sp.download === "string" ? DOWNLOAD_ERRORS[sp.download] : undefined;
   let result = await getOrderByCode(code);
 
   // Jaring pengaman: kalau masih PENDING, tanya langsung ke Midtrans
@@ -93,6 +109,36 @@ async function OrderDetail({ params }: { params: Promise<{ code: string }> }) {
         </h1>
         <p className="text-zinc-600 dark:text-zinc-400">{copy.body}</p>
       </section>
+
+      {downloadError && (
+        <p
+          role="alert"
+          className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {downloadError}
+        </p>
+      )}
+
+      {order.status === "PAID" &&
+        (order.has_file ? (
+          <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+            <a
+              href={`/api/download/${order.order_code}`}
+              className="w-full rounded-lg bg-emerald-600 px-4 py-3 text-center font-medium text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            >
+              Download {order.product_name}
+            </a>
+            <p className="text-center text-xs text-emerald-800 dark:text-emerald-300">
+              Bisa di-download ulang kapan aja dari halaman ini. Simpan link halamannya, ya.
+            </p>
+          </div>
+        ) : (
+          <p className="rounded-xl border border-zinc-200 p-5 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+            File produk ini lagi disiapkan penjual. Kami kirim ke emailmu begitu siap.
+          </p>
+        ))}
+
+      {order.status === "PENDING" && <AutoRefresh />}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 rounded-xl border border-zinc-200 p-5 text-sm dark:border-zinc-800">
         <Row label="Nomor pesanan" value={<span className="font-mono">{order.order_code}</span>} />
