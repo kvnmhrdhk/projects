@@ -68,6 +68,10 @@ create policy "Publik baca produk aktif" on public.products
   for select to anon, authenticated
   using (is_active = true);
 
+-- Izin dasar: role publik boleh SELECT produk (tetap disaring RLS di atas).
+grant usage on schema public to anon, authenticated;
+grant select on public.products to anon, authenticated;
+
 -- orders: SENGAJA tanpa policy publik.
 -- Artinya hanya server (pakai secret key) yang bisa baca/tulis order.
 
